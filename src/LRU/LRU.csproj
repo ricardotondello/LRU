@@ -28,8 +28,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\docs\NuGet.md" Pack="true" PackagePath="\" />
-    <None Include="..\LICENSE" Pack="true" PackagePath="LICENSE" />
+    <None Include="..\..\docs\NuGet.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="LICENSE" />
     <None Include="rt.png" Pack="true" PackagePath=""/>
   </ItemGroup>
 
