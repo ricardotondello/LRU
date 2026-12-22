@@ -9,6 +9,12 @@ on:
 
 jobs:
   aikido:
-    uses: ricardotondello/shared-workflows/.github/workflows/aikido.yml@main
-    secrets:
-      inherit
+    name: aikido / aikidoSecurity # Required status check: keep in sync with the branch rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: ricardotondello/shared-workflows/.github/actions/aikido@main
+        with:
+          secret-key: ${{ secrets.AIKIDO_SECRET_KEY }}

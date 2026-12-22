@@ -13,6 +13,12 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>Ricardo Tondello</Authors>
     <PackageIcon>rt.png</PackageIcon>
+    <PackageProjectUrl>https://github.com/ricardotondello/LRU</PackageProjectUrl>
+    <PackageTags>lru;lru-cache;cache;caching;least-recently-used;dictionary;thread-safe</PackageTags>
+
+    <!-- Ship the XML documentation so that IntelliSense shows it -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     
     <!-- Enable symbols for debugging -->

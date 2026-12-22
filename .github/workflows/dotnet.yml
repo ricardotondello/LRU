@@ -10,6 +10,9 @@ on:
 
 jobs:
   build-and-tests:
-    uses: ricardotondello/shared-workflows/.github/workflows/dotnet.yml@main
-    secrets:
-        inherit
+    name: build-and-tests / Final Results # Required status check: keep in sync with the branch rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: ricardotondello/shared-workflows/.github/actions/dotnet@main

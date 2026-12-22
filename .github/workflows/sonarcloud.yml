@@ -10,8 +10,15 @@ on:
 
 jobs:
   sonar-cloud:
-    uses: ricardotondello/shared-workflows/.github/workflows/sonarcloud.yml@main
-    with:
-      test_file_path: tests/LRU.Tests/bin/Debug/net10.0
-    secrets:
-      inherit
+    name: sonar-cloud / Sonarcloud # Required status check: keep in sync with the branch rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: ricardotondello/shared-workflows/.github/actions/sonarcloud@main
+        with:
+          test-file-path: tests/LRU.Tests/bin/Debug/net10.0
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
+          sonar-project-key: ${{ secrets.SONAR_PROJECTKEY }}
+          sonar-organization: ${{ secrets.SONAR_ORGNAME }}
