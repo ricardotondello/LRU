@@ -14,6 +14,12 @@ using LRU.Helpers;
 
 namespace LRU;
 
+/// <summary>
+/// A dictionary with a maximum number of items, which removes the least recently used item to make room for a new one.
+/// Reading an item with <see cref="TryGetValue"/> or the indexer, or writing it, marks it as the most recently used.
+/// </summary>
+/// <typeparam name="TKey">The type of the keys.</typeparam>
+/// <typeparam name="TValue">The type of the values.</typeparam>
 public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
 {
     private readonly int _capacity;
@@ -23,14 +29,12 @@ public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
     private LinkedNode<TKey, TValue> _tail;
 
     /// <summary>
-    /// A LRU based dictionary.
-    /// Always the least recently used item will be removed once max capacity reached.
+    /// Creates an empty cache.
     /// </summary>
-    /// <param name="capacity">The initial number of elements that the <see
-    /// cref="ConcurrentDictionary{TKey,TValue}"/>
-    /// can contain.</param>
-    /// <param name="concurrencyLevel">The estimated number of threads that will update the
-    /// <see cref="ConcurrentDictionary{TKey,TValue}"/> concurrently.</param>
+    /// <param name="capacity">The maximum number of items. Adding a new key to a full cache removes the least recently used item.</param>
+    /// <param name="concurrencyLevel">The estimated number of threads that will update the cache concurrently.
+    /// When it is 0 or less, the maximum number of thread pool threads is used.</param>
+    /// <exception cref="ArgumentException"><paramref name="capacity"/> is 0 or less.</exception>
     public LeastRecentlyUsedCache(int capacity, int concurrencyLevel = 0)
     {
         if (concurrencyLevel <= 0)
@@ -49,10 +53,20 @@ public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
         
     #region IDictionary Implementations
 
+    /// <inheritdoc />
     public int Count { get; private set; }
 
+    /// <summary>
+    /// Always <c>false</c>.
+    /// </summary>
     public bool IsReadOnly => false;
 
+    /// <summary>
+    /// Gets the value of a key and marks it as the most recently used.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value, or the default value when the key is not in the cache.</param>
+    /// <returns><c>true</c> if the key is in the cache, otherwise <c>false</c>.</returns>
     public bool TryGetValue(TKey key, out TValue value)
     {
         value = default;
@@ -72,10 +86,20 @@ public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
         return true;
     }
 
+    /// <summary>
+    /// Adds a value. Unlike other dictionaries, it replaces the value when the key already exists, instead of throwing.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value.</param>
     public void Add(TKey key, TValue value) => Put(key, value);
 
+    /// <summary>
+    /// Adds an item, replacing the value when the key already exists.
+    /// </summary>
+    /// <param name="item">The key and value.</param>
     public void Add(KeyValuePair<TKey, TValue> item) => Put(item.Key, item.Value);
 
+    /// <inheritdoc />
     public void Clear()
     {
         lock (_lockObj)
@@ -87,20 +111,39 @@ public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
         }
     }
 
+    /// <summary>
+    /// Gets or sets the value of a key and marks it as the most recently used.
+    /// Getting a key that is not in the cache returns the default value, instead of throwing.
+    /// </summary>
+    /// <param name="key">The key.</param>
     public TValue this[TKey key]
     {
         get => TryGetValue(key, out var value) ? value : default;
         set => Put(key, value);
     }
 
+    /// <inheritdoc />
     public ICollection<TKey> Keys => _cacheValue.Keys;
+
+    /// <inheritdoc />
     public ICollection<TValue> Values => _cacheValue.Values.Select(x => x.Value).ToList();
 
+    /// <summary>
+    /// Checks whether the cache has the key with the given value, without marking it as used.
+    /// </summary>
+    /// <param name="item">The key and value to find.</param>
+    /// <returns><c>true</c> if both match, otherwise <c>false</c>.</returns>
     public bool Contains(KeyValuePair<TKey, TValue> item) =>
         _cacheValue.TryGetValue(item.Key, out var obj) && obj.Value.Equals(item.Value);
 
+    /// <summary>
+    /// Checks whether the cache has the key, without marking it as used.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns><c>true</c> if the key is in the cache, otherwise <c>false</c>.</returns>
     public bool ContainsKey(TKey key) => _cacheValue.ContainsKey(key);
 
+    /// <inheritdoc />
     public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
     {
         if (array == null)
@@ -129,11 +172,25 @@ public class LeastRecentlyUsedCache<TKey, TValue> : IDictionary<TKey, TValue>
         }
     }
 
+    /// <summary>
+    /// Enumerates the items, in no particular order and without marking them as used.
+    /// </summary>
+    /// <returns>An enumerator over the items.</returns>
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator() =>
         _cacheValue.Select(x => new KeyValuePair<TKey, TValue>(x.Key, x.Value.Value)).GetEnumerator();
 
+    /// <summary>
+    /// Removes a key.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns><c>true</c> if the key was in the cache, otherwise <c>false</c>.</returns>
     public bool Remove(TKey key) => RemoveByKey(key);
 
+    /// <summary>
+    /// Removes the key of the item. The value is not compared.
+    /// </summary>
+    /// <param name="item">The item whose key is removed.</param>
+    /// <returns><c>true</c> if the key was in the cache, otherwise <c>false</c>.</returns>
     public bool Remove(KeyValuePair<TKey, TValue> item) => RemoveByKey(item.Key);
 
     IEnumerator IEnumerable.GetEnumerator()

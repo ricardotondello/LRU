@@ -7,6 +7,11 @@ on:
 
 jobs:
   nuget:
-    uses: ricardotondello/shared-workflows/.github/workflows/nuget.yml@main
-    secrets:
-        inherit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing: lets NuGet.org verify this repository and workflow
+    steps:
+      - uses: ricardotondello/shared-workflows/.github/actions/nuget-publish@main
+        with:
+          nuget-user: ricardo.tondello

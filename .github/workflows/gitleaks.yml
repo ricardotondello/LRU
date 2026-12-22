@@ -10,6 +10,10 @@ on:
 
 jobs:
   gitleaks-scan:
-    uses: ricardotondello/shared-workflows/.github/workflows/gitleaks.yml@main
-    secrets:
-        inherit
+    name: gitleaks-scan / gitleaks # Required status check: keep in sync with the branch rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: ricardotondello/shared-workflows/.github/actions/gitleaks@main
