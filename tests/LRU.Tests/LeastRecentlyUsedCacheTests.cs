@@ -12,6 +12,8 @@ namespace LRU.Tests;
 
 public class LeastRecentlyUsedCacheTests
 {
+    private static readonly int[] LastAddedKeys = { 100, 101, 102 };
+
     private readonly object _lock = new();
 
     [Theory]
@@ -310,5 +312,182 @@ public class LeastRecentlyUsedCacheTests
             //repeated data test
             Add(2, new[,] { { 1, 1 }, { 2, 2 }, { 3, 3 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 } }, 3, 3);
         }
+    }
+
+    [Fact]
+    public void Contains_WhenStoredValueIsNull_ShouldNotThrow()
+    {
+        var cache = new LeastRecentlyUsedCache<int, string?>(2) { { 1, null } };
+
+        var containsNull = cache.Contains(new KeyValuePair<int, string?>(1, null));
+        var containsOther = cache.Contains(new KeyValuePair<int, string?>(1, "a"));
+
+        Assert.True(containsNull);
+        Assert.False(containsOther);
+    }
+
+    [Fact]
+    public void NonGenericEnumerator_ShouldReturnKeysAndValues()
+    {
+        System.Collections.IEnumerable cache = new LeastRecentlyUsedCache<int, string>(2) { { 1, "a" } };
+
+        var item = Assert.Single(cache);
+
+        Assert.Equal(new KeyValuePair<int, string>(1, "a"), item);
+    }
+
+    [Fact]
+    public void Enumeration_WhenCacheChanges_ShouldNotThrow()
+    {
+        var cache = new LeastRecentlyUsedCache<int, int>(3) { { 1, 1 }, { 2, 2 } };
+        var keys = new List<int>();
+
+        foreach (var item in cache)
+        {
+            keys.Add(item.Key);
+            cache.Remove(item.Key);
+        }
+
+        Assert.Equal(2, keys.Count);
+        Assert.Empty(cache);
+    }
+
+    [Fact]
+    public void ConcurrentAccess_ShouldKeepTheCacheConsistent()
+    {
+        const int capacity = 3;
+        const int threads = 4;
+
+        for (var round = 0; round < 500; round++)
+        {
+            var cache = new LeastRecentlyUsedCache<int, int>(capacity);
+            var seed = round * threads;
+
+            // Any exception fails the test
+            Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads }, thread =>
+            {
+                var random = new Random(seed + thread);
+                for (var i = 0; i < 200; i++)
+                {
+                    var key = random.Next(8);
+                    switch (random.Next(4))
+                    {
+                        case 0:
+                            if (cache.TryGetValue(key, out var value))
+                            {
+                                Assert.Equal(key, value);
+                            }
+
+                            break;
+                        case 1:
+                            cache.Remove(key);
+                            break;
+                        case 2:
+                            var count = 0;
+                            foreach (var item in cache)
+                            {
+                                Assert.Equal(item.Key, item.Value);
+                                count++;
+                            }
+
+                            Assert.InRange(count, 0, capacity);
+                            break;
+                        default:
+                            cache.Add(key, key);
+                            break;
+                    }
+                }
+            });
+
+            Assert.Equal(cache.Keys.Count, cache.Count);
+
+            // The eviction order must still work after the concurrent changes
+            for (var key = 100; key < 100 + capacity; key++)
+            {
+                cache.Add(key, key);
+            }
+
+            Assert.Equal(LastAddedKeys, cache.Keys.OrderBy(key => key));
+        }
+    }
+
+    [Fact]
+    public void RandomOperations_ShouldMatchASimpleLruList()
+    {
+        const int capacity = 5;
+        var random = new Random(42);
+        var cache = new LeastRecentlyUsedCache<int, int>(capacity);
+        var expected = new List<KeyValuePair<int, int>>(); // Most recently used first
+
+        for (var i = 0; i < 20_000; i++)
+        {
+            var key = random.Next(10);
+            var index = expected.FindIndex(x => x.Key == key);
+            switch (random.Next(10))
+            {
+                case 0:
+                    Assert.Equal(index >= 0, cache.Remove(key));
+                    expected.RemoveAll(x => x.Key == key);
+                    break;
+                case < 5:
+                    Assert.Equal(index >= 0, cache.TryGetValue(key, out var value));
+                    if (index >= 0)
+                    {
+                        var item = expected[index];
+                        Assert.Equal(item.Value, value);
+                        expected.RemoveAt(index);
+                        expected.Insert(0, item);
+                    }
+
+                    break;
+                default:
+                    cache[key] = i;
+                    expected.RemoveAll(x => x.Key == key);
+                    expected.Insert(0, new KeyValuePair<int, int>(key, i));
+                    if (expected.Count > capacity)
+                    {
+                        expected.RemoveAt(capacity);
+                    }
+
+                    break;
+            }
+
+            Assert.Equal(expected.Count, cache.Count);
+            Assert.Equal(expected.OrderBy(x => x.Key), cache.OrderBy(x => x.Key));
+        }
+    }
+
+    [Fact]
+    public void ConcurrentUpdates_WithLargeStruct_ShouldNeverReturnAHalfWrittenValue()
+    {
+        var cache = new LeastRecentlyUsedCache<int, (long First, long Second, long Third)>(2) { { 1, (0, 0, 0) } };
+
+        Parallel.For(0, 4, new ParallelOptions { MaxDegreeOfParallelism = 4 }, thread =>
+        {
+            for (long i = 0; i < 50_000; i++)
+            {
+                if (thread % 2 == 0)
+                {
+                    cache[1] = (i, i, i);
+                    continue;
+                }
+
+                Assert.True(cache.TryGetValue(1, out var value));
+                Assert.True(value.First == value.Second && value.Second == value.Third);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(1, 10, true)]
+    [InlineData(1, 11, false)]
+    [InlineData(2, 10, false)]
+    public void Contains_WithLargeStruct_ShouldCompareKeyAndValue(int key, long value, bool expected)
+    {
+        var cache = new LeastRecentlyUsedCache<int, (long First, long Second)>(2) { { 1, (10, 10) } };
+
+        var result = cache.Contains(new KeyValuePair<int, (long First, long Second)>(key, (value, value)));
+
+        Assert.Equal(expected, result);
     }
 }

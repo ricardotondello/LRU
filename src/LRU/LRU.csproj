@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <Nullable>disable</Nullable>
-    <LangVersion>default</LangVersion>
+    <Nullable>enable</Nullable>
+    <LangVersion>14.0</LangVersion>
     <IsPackable>true</IsPackable>
     <Copyright>Ricardo Tondello</Copyright>
     <Description>This is a thread safe caching strategy implementation of Least Recently Used (LRU). It defines the policy to evict elements from the cache to make room for new elements when the cache is full, meaning it discards the least recently used items first.</Description>
