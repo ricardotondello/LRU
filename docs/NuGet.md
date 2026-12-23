@@ -44,6 +44,12 @@ Console.WriteLine(cache.ContainsKey(2)); // False
 - `TryGetValue`, the indexer and `Add` mark the item as the most recently used. `ContainsKey`, `Contains` and enumeration do not.
 - Items are enumerated in no particular order, not by last use.
 
+## Thread safety 🔒
+
+All members can be called from several threads at the same time. `ContainsKey`, `Count` and looking up a missing key never wait for other threads. Enumeration, `Keys` and `Values` use a copy of the items, so the cache can change while you loop over them.
+
+The LINQ methods `ToList()` and `ToArray()` read the count and copy the items in two steps, so calling them directly on the cache can throw an `ArgumentException` while another thread adds items. Use `foreach`, `Keys` or `Values` in that case.
+
 ## Compatibility 🧩
 
 The package targets .NET Standard 2.1, so it works with .NET Core 3.0 and later, including all current .NET versions. It has no runtime dependencies.
